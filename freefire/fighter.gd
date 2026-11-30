@@ -11,6 +11,8 @@ const RELOAD_NAME := {
 }
 static var _snd_cache := {}
 static var _fit_cache := {}
+static var _fx_spheres := {}
+static var _glow_cache := {}
 static var gun_fix := {}
 
 
@@ -713,11 +715,19 @@ func _play(s: AudioStream, db: float = 0.0, pv: float = 0.05) -> void:
 
 func _fx(pos: Vector3, col: Color, size: float, life: float) -> void:
 	var m := MeshInstance3D.new()
-	var s := SphereMesh.new()
-	s.radius = size
-	s.height = size * 2.0
-	m.mesh = s
-	m.material_override = _glow(col)
+	var sk := str(snappedf(size, 0.01))
+	if not _fx_spheres.has(sk):
+		var s := SphereMesh.new()
+		s.radius = size
+		s.height = size * 2.0
+		s.radial_segments = 8
+		s.rings = 4
+		_fx_spheres[sk] = s
+	m.mesh = _fx_spheres[sk]
+	var ck := col.to_html()
+	if not _glow_cache.has(ck):
+		_glow_cache[ck] = _glow(col)
+	m.material_override = _glow_cache[ck]
 	get_parent().add_child(m)
 	m.global_position = pos
 	get_tree().create_timer(life).timeout.connect(m.queue_free)
@@ -846,6 +856,7 @@ func try_fire() -> void:
 				tgt.hurt(dmg, self, head)
 		else:
 			_fx(hp_pos + r["normal"] * 0.03, Color(1.0, 0.7, 0.25), 0.06, 0.1)
+			_fx_call("on_impact", [self, hp_pos, r["normal"]])
 
 
 func _physics_process(delta: float) -> void:
@@ -927,10 +938,10 @@ func _physics_process(delta: float) -> void:
 	vis.rotation.x = lerpf(vis.rotation.x, want_rot, delta * 12.0)
 	vis.position.y = lerpf(vis.position.y, want_y, delta * 12.0)
 	vis.scale.y = lerpf(vis.scale.y, want_sy, delta * 12.0)
-	_char_anim()
-	_fx_call("update", [self, delta])
 	gun_root.rotation.x = kick * 0.05 + tilt
 	gun_root.position = Vector3(0.22, bob, -0.15 + kick * 0.04)
+	_char_anim()
+	_fx_call("update", [self, delta])
 
 
 # ---------- tayyor personaj modeli ----------
@@ -972,6 +983,58 @@ var gun_box := AABB()
 var gun_box_ok := false
 
 
+const BONE_ALTS := {
+	"leftarm": ["leftarm", "upperarml", "upperarmleft", "armleft", "larm", "lupperarm"],
+	"leftforearm": ["leftforearm", "lowerarml", "lowerarmleft", "forearml", "forearmleft", "lforearm", "llowerarm"],
+	"lefthand": ["lefthand", "handl", "handleft", "lhand"],
+	"rightarm": ["rightarm", "upperarmr", "upperarmright", "armright", "rarm", "rupperarm"],
+	"rightforearm": ["rightforearm", "lowerarmr", "lowerarmright", "forearmr", "forearmright", "rforearm", "rlowerarm"],
+	"righthand": ["righthand", "handr", "handright", "rhand"],
+	"leftupleg": ["leftupleg", "thighl", "thighleft", "leftthigh", "leftupperleg", "lthigh", "upperlegl"],
+	"leftleg": ["leftleg", "calfl", "calfleft", "leftcalf", "leftshin", "leftlowerleg", "lcalf", "lowerlegl", "shinl"],
+	"leftfoot": ["leftfoot", "footl", "footleft", "lfoot"],
+	"rightupleg": ["rightupleg", "thighr", "thighright", "rightthigh", "rightupperleg", "rthigh", "upperlegr"],
+	"rightleg": ["rightleg", "calfr", "calfright", "rightcalf", "rightshin", "rightlowerleg", "rcalf", "lowerlegr", "shinr"],
+	"rightfoot": ["rightfoot", "footr", "footright", "rfoot"],
+	"spine1": ["spine1", "spine01", "spine2", "chest"],
+	"head": ["head"],
+	"hips": ["hips", "pelvis", "hip"],
+}
+
+
+static func _bone_core(raw: String) -> String:
+	var n := ""
+	for ch in raw.to_lower():
+		if (ch >= "a" and ch <= "z") or (ch >= "0" and ch <= "9"):
+			n += ch
+	var p := n.find("mixamorig")
+	if p >= 0:
+		n = n.substr(p + 9)
+	while n.length() > 1 and n[0] >= "0" and n[0] <= "9":
+		n = n.substr(1)
+	return n
+
+
+static func _find_bone(skl: Skeleton3D, key: String) -> int:
+	var alts: Array = BONE_ALTS.get(key, [key])
+	var cores: Array = []
+	for i in range(skl.get_bone_count()):
+		cores.append(_bone_core(skl.get_bone_name(i)))
+	for al in alts:
+		for i in range(cores.size()):
+			if cores[i] == al:
+				return i
+	for i in range(skl.get_bone_count()):
+		if skl.get_bone_name(i).to_lower().ends_with(key):
+			return i
+	return -1
+
+
+func dbg() -> String:
+	var z := ch_cs.z
+	return "belgi: suyak=%d  oldin=(%.1f %.1f %.1f)  quti=%s" % [ch_bones.size(), z.x, z.y, z.z, "bor" if gun_box_ok else "yoq"]
+
+
 func _char_orient(m: Node3D) -> void:
 	ch_cs = Basis.IDENTITY
 	m.rotation = Vector3.ZERO
@@ -982,50 +1045,42 @@ func _char_orient(m: Node3D) -> void:
 	if skl == null:
 		m.rotation.y = PI
 		return
-	var li := -1
-	var ri := -1
-	for i in range(skl.get_bone_count()):
-		var nm: String = skl.get_bone_name(i).to_lower()
-		if nm.ends_with("leftarm") and li < 0:
-			li = i
-		if nm.ends_with("rightarm") and ri < 0:
-			ri = i
+	var li := _find_bone(skl, "leftarm")
+	var ri := _find_bone(skl, "rightarm")
 	if li < 0 or ri < 0:
 		m.rotation.y = PI
 		return
-	var lo: Vector3 = skl.get_bone_global_rest(li).origin
-	var ro: Vector3 = skl.get_bone_global_rest(ri).origin
-	if lo.x < ro.x:
-		ch_cs = Basis(Vector3.UP, PI)
-	var fw: Vector3 = skl.global_transform.basis * (ch_cs * Vector3(0, 0, 1))
-	fw = vis.global_transform.basis.inverse() * fw
+	var lv: Vector3 = skl.get_bone_global_rest(li).origin - skl.get_bone_global_rest(ri).origin
+	var up := Vector3.UP
+	var hi := _find_bone(skl, "hips")
+	var hd := _find_bone(skl, "head")
+	if hi >= 0 and hd >= 0 and hi != hd:
+		up = skl.get_bone_global_rest(hd).origin - skl.get_bone_global_rest(hi).origin
+	lv = lv.normalized()
+	up = up.normalized()
+	var fwd := lv.cross(up)
+	if fwd.length() < 0.001:
+		m.rotation.y = PI
+		return
+	fwd = fwd.normalized()
+	up = fwd.cross(lv).normalized()
+	ch_cs = Basis(lv, up, fwd)
+	var fw: Vector3 = vis.global_transform.basis.inverse() * (skl.global_transform.basis * fwd)
 	m.rotation.y = PI - atan2(fw.x, fw.z)
 
 
 func _char_pose(m: Node3D) -> void:
 	for ap in m.find_children("*", "AnimationPlayer", true, false):
-		var best_len := 0.0
-		var pick := ""
-		for n in ap.get_animation_list():
-			var an0: Animation = ap.get_animation(n)
-			if str(n) != "RESET" and an0 != null and an0.length > best_len:
-				best_len = an0.length
-				pick = str(n)
-		if pick != "" and best_len > 0.5:
-			var an: Animation = ap.get_animation(pick)
-			an.loop_mode = Animation.LOOP_LINEAR
-			ap.play(pick)
-			return
+		ap.stop()
+		ap.queue_free()
 	for skv in m.find_children("*", "Skeleton3D", true, false):
 		var sk: Skeleton3D = skv
 		ch_sk = sk
 		ch_bones = {}
-		var keys := ["leftarm", "leftforearm", "lefthand", "rightarm", "rightforearm", "righthand", "leftupleg", "leftleg", "leftfoot", "rightupleg", "rightleg", "rightfoot", "spine1", "head"]
-		for i in range(sk.get_bone_count()):
-			var nm: String = sk.get_bone_name(i).to_lower()
-			for key in keys:
-				if nm.ends_with(key) and not ch_bones.has(key):
-					ch_bones[key] = i
+		for key in ["leftarm", "leftforearm", "lefthand", "rightarm", "rightforearm", "righthand", "leftupleg", "leftleg", "leftfoot", "rightupleg", "rightleg", "rightfoot", "spine1", "head"]:
+			var idx := _find_bone(sk, str(key))
+			if idx >= 0:
+				ch_bones[str(key)] = idx
 		if ch_bones.size() < 6:
 			ch_sk = null
 		return
@@ -1061,7 +1116,7 @@ func _turn_bone(key: String, ang: float, yaw_ang: float = 0.0) -> void:
 	if not ch_bones.has(key):
 		return
 	var i: int = ch_bones[key]
-	_set_abs(i, Basis(Vector3.UP, yaw_ang) * Basis(ch_cs * Vector3.RIGHT, ang) * ch_sk.get_bone_global_rest(i).basis)
+	_set_abs(i, Basis(ch_cs * Vector3.UP, yaw_ang) * Basis(ch_cs * Vector3.RIGHT, ang) * ch_sk.get_bone_global_rest(i).basis)
 
 
 func _update_body_yaw(delta: float) -> void:

@@ -77,6 +77,7 @@ var chars: Array = []
 var sel_char := 0
 var char_btn: Button
 var drag_t := 0.0
+var gfx_dirty := false
 var scope_b: Array = []
 const SCOPE_MULT := [1.25, 1.0, 2.0, 4.0, 8.0]
 const SCOPE_NAMES := ["Yoʻq", "1×", "2×", "4×", "8×"]
@@ -149,7 +150,7 @@ func _ready() -> void:
 	_build_world()
 	_build_ui()
 	_build_stage()
-	_apply_graphics()
+	_apply_graphics(true)
 	_show_menu("ZONA: ULTIMATUM")
 
 
@@ -1006,7 +1007,7 @@ func _set_cfg(key: String, v) -> void:
 	if key == "music" and not bool(v) and music_p != null:
 		music_p.stop()
 	if key == "quality" or key == "fps":
-		_apply_graphics()
+		gfx_dirty = true
 
 
 func _slider_row(parent: Control, title: String, mn: float, mx: float, stp: float, key: String) -> void:
@@ -1082,12 +1083,13 @@ func _choice_row(parent: Control, title: String, key: String, labels: Array) -> 
 	parent.add_child(hb)
 
 
-func _apply_graphics() -> void:
+func _apply_graphics(boot: bool = false) -> void:
 	var q: int = clampi(int(cfg["quality"]), 0, 2)
 	Engine.max_fps = int(FPS_OPTS[clampi(int(cfg["fps"]), 0, 4)])
 	var vp := get_viewport()
 	vp.scaling_3d_scale = [0.6, 0.8, 1.0][q]
-	vp.msaa_3d = Viewport.MSAA_2X if q == 2 else Viewport.MSAA_DISABLED
+	if boot:
+		vp.msaa_3d = Viewport.MSAA_2X if q == 2 else Viewport.MSAA_DISABLED
 	if sun != null:
 		sun.shadow_enabled = q >= 1
 	if cam != null:
@@ -1158,6 +1160,9 @@ func _open_settings() -> void:
 
 func _close_settings() -> void:
 	_save_settings()
+	if gfx_dirty:
+		gfx_dirty = false
+		call_deferred("_apply_graphics")
 	settings_panel.visible = false
 	_show_menu(menu_title.text)
 
@@ -1492,6 +1497,7 @@ func _draw_hud() -> void:
 		hud.draw_string(ThemeDB.fallback_font, Vector2(14.0 * k, fy + 22.0 * k + i * 26.0 * k), str(feed[i]["s"]), HORIZONTAL_ALIGNMENT_LEFT, 520.0 * k, int(20.0 * k))
 	if bool(cfg["showfps"]):
 		hud.draw_string(ThemeDB.fallback_font, Vector2(vs.x * 0.5 - 40.0 * k, vs.y - 12.0 * k), "FPS %d" % Engine.get_frames_per_second(), HORIZONTAL_ALIGNMENT_LEFT, -1, int(20.0 * k), Color(1, 1, 1, 0.7))
+		hud.draw_string(ThemeDB.fallback_font, Vector2(vs.x * 0.5 - 260.0 * k, vs.y - 36.0 * k), player.dbg(), HORIZONTAL_ALIGNMENT_LEFT, -1, int(16.0 * k), Color(1, 1, 0.6, 0.8))
 	if stick_id != -1:
 		hud.draw_circle(stick_origin, 80.0, Color(1, 1, 1, 0.14))
 		hud.draw_arc(stick_origin, 80.0, 0.0, TAU, 32, Color(1, 1, 1, 0.4), 3.0)
