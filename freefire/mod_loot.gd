@@ -28,7 +28,10 @@ func on_round_start(_ri: int) -> bool:
 	if g.sel_map != 2:
 		return false
 	for f in g.fighters:
-		f.give(11)
+		if f.has_method("give_small"):
+			f.give_small(11)
+		else:
+			f.give(11)
 		var s: Dictionary = g.inv(f)
 		s["gren"] = 0
 		s["med"] = 0
@@ -69,7 +72,7 @@ func on_think(b, delta: float) -> bool:
 	if g.sel_map != 2 or loot.is_empty():
 		return false
 	var want := ""
-	if str(WeaponDB.W[b.slot_wid[0]]["s"]) == "pistol":
+	if int(b.slot_wid[0]) < 0 or str(WeaponDB.W[int(b.slot_wid[0])]["s"]) == "pistol":
 		want = "w"
 	elif b.hp < 120 and int(g.inv(b)["med"]) == 0:
 		want = "m"
@@ -102,7 +105,10 @@ func _take(f, it: Dictionary) -> bool:
 	var s: Dictionary = g.inv(f)
 	var t: String = it["type"]
 	if t == "w":
-		equip(f, int(it["w"]))
+		if f.has_method("pick_up"):
+			f.pick_up(int(it["w"]))
+		else:
+			equip(f, int(it["w"]))
 		if f == g.player:
 			g._msg("Oldingiz: %s" % WeaponDB.W[int(it["w"])]["n"], 1.5)
 		return true
@@ -178,14 +184,37 @@ func _spawn() -> void:
 		made += 1
 
 
-func _make(pos: Vector3, kind: String) -> void:
+func _rand_weapon() -> int:
+	var r := randf()
+	var cat := "rapid"
+	if r > 0.45:
+		cat = "long"
+	if r > 0.65:
+		cat = "small"
+	if r > 0.85:
+		cat = "melee"
+	var pool: Array = []
+	for i in range(WeaponDB.W.size()):
+		var c := str(WeaponDB.W[i].get("cat", "rapid"))
+		if c == cat and not (cat == "melee" and i == 17):
+			pool.append(i)
+	if pool.is_empty():
+		return 0
+	return int(pool[randi() % pool.size()])
+
+
+func on_drop(w_i: int, pos: Vector3) -> void:
+	if g.sel_map != 2 or root == null or not is_instance_valid(root):
+		return
+	_make(pos + Vector3(0, 0.45, 0), "w", w_i)
+
+
+func _make(pos: Vector3, kind: String, forced_w: int = -1) -> void:
 	var wi := -1
 	var label := "DORI"
 	var col := Color(0.3, 1.0, 0.45)
 	if kind == "w":
-		wi = randi() % WeaponDB.W.size()
-		while str(WeaponDB.W[wi]["s"]) == "pistol":
-			wi = randi() % WeaponDB.W.size()
+		wi = forced_w if forced_w >= 0 else _rand_weapon()
 		label = str(WeaponDB.W[wi]["n"])
 		col = Color(1.0, 0.8, 0.2)
 	elif kind == "g":

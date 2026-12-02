@@ -81,7 +81,7 @@ var gfx_dirty := false
 var scope_b: Array = []
 const SCOPE_MULT := [1.25, 1.0, 2.0, 4.0, 8.0]
 const SCOPE_NAMES := ["Yoʻq", "1×", "2×", "4×", "8×"]
-const SCOPE_MAX := {"pistol": 1, "shotgun": 1, "smg": 2, "ar": 3, "lmg": 3, "sniper": 4}
+const SCOPE_MAX := {"pistol": 1, "shotgun": 1, "smg": 2, "ar": 3, "lmg": 3, "sniper": 4, "melee": 0}
 const SCOPE_FOV := [60.0, 56.0, 44.0, 42.0, 40.0]
 var pip_vp: SubViewport = null
 var pip_cam: Camera3D = null
@@ -315,13 +315,16 @@ func _build_ui() -> void:
 	_build_extra_ui()
 
 
+const MOD_DENY := ["mod_slots.gd"]
+
+
 func _load_mods() -> void:
 	mods = []
 	mods_bad = []
 	var names: Array = []
 	for fn in DirAccess.get_files_at("res://freefire"):
 		var n: String = fn.trim_suffix(".remap").trim_suffix(".import")
-		if n.begins_with("mod_") and n.ends_with(".gd") and not names.has(n):
+		if n.begins_with("mod_") and n.ends_with(".gd") and not names.has(n) and not MOD_DENY.has(n):
 			names.append(n)
 	names.sort()
 	for n in names:
@@ -1616,15 +1619,24 @@ func _draw_weapon_panel(vs: Vector2, k: float) -> void:
 		frac = clampf(float(player.mag) / float(wd["mag"]), 0.0, 1.0)
 	hud.draw_rect(Rect2(o + Vector2(12.0 * k, 77.0 * k), Vector2(w - 24.0 * k, 6.0 * k)), Color(1, 1, 1, 0.18))
 	hud.draw_rect(Rect2(o + Vector2(12.0 * k, 77.0 * k), Vector2((w - 24.0 * k) * frac, 6.0 * k)), amber)
-	var tw := (w - 8.0 * k) * 0.5
-	for i in range(2):
-		var t0 := o + Vector2(float(i) * (tw + 8.0 * k), 96.0 * k)
-		var wi: Dictionary = WeaponDB.W[player.slot_wid[i]]
+	var ns: int = player.slot_wid.size()
+	var gap := 6.0 * k
+	var tw := (w - gap * float(ns - 1)) / float(ns)
+	for i in range(ns):
+		var t0 := o + Vector2(float(i) * (tw + gap), 96.0 * k)
 		var act: bool = (i == player.slot)
+		var wi_idx: int = int(player.slot_wid[i])
 		hud.draw_rect(Rect2(t0, Vector2(tw, 50.0 * k)), Color(0.03, 0.04, 0.06, 0.72))
 		hud.draw_rect(Rect2(t0, Vector2(tw, 50.0 * k)), amber if act else Color(1, 1, 1, 0.35), false, 2.0)
-		_gun_icon(str(wi["s"]), Rect2(t0 + Vector2(6.0 * k, 4.0 * k), Vector2(tw - 12.0 * k, 28.0 * k)), Color(1, 1, 1, 0.9 if act else 0.6))
-		hud.draw_string(font, t0 + Vector2(8.0 * k, 46.0 * k), str(int(player.slot_res[i])), HORIZONTAL_ALIGNMENT_LEFT, -1, int(16.0 * k), Color(1, 1, 1, 0.8))
+		hud.draw_string(font, t0 + Vector2(5.0 * k, 14.0 * k), str(i + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, int(11.0 * k), Color(1, 1, 1, 0.6))
+		if wi_idx < 0:
+			continue
+		var wi: Dictionary = WeaponDB.W[wi_idx]
+		if str(wi.get("cat", "")) == "melee":
+			hud.draw_string(font, t0 + Vector2(4.0 * k, 36.0 * k), str(wi["n"]), HORIZONTAL_ALIGNMENT_LEFT, tw - 6.0 * k, int(13.0 * k), Color(1, 1, 1, 0.9 if act else 0.6))
+		else:
+			_gun_icon(str(wi["s"]), Rect2(t0 + Vector2(4.0 * k, 6.0 * k), Vector2(tw - 8.0 * k, 24.0 * k)), Color(1, 1, 1, 0.9 if act else 0.6))
+			hud.draw_string(font, t0 + Vector2(6.0 * k, 46.0 * k), str(int(player.slot_res[i])), HORIZONTAL_ALIGNMENT_LEFT, -1, int(14.0 * k), Color(1, 1, 1, 0.8))
 
 
 func _draw_hp(vs: Vector2, k: float) -> void:

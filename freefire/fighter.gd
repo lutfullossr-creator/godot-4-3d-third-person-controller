@@ -206,7 +206,7 @@ var head_mesh: MeshInstance3D
 var rig: Node3D
 var gun_root: Node3D
 var scope_node = null
-const SCOPE_CAP := {"pistol": 1, "shotgun": 1, "smg": 2, "ar": 3, "lmg": 3, "sniper": 4}
+const SCOPE_CAP := {"pistol": 1, "shotgun": 1, "smg": 2, "ar": 3, "lmg": 3, "sniper": 4, "melee": 0}
 var scope_lvl := 0:
 	set(v):
 		if v == scope_lvl:
@@ -226,9 +226,9 @@ var air_t := 0.0
 var sprint := false
 var death_tw: Tween
 var slot := 0
-var slot_wid := [0, 11]
-var slot_mag := [30, 12]
-var slot_res := [150, 60]
+var slot_wid := [0, -1, 11, 17]
+var slot_mag := [30, 0, 12, 1]
+var slot_res := [150, 0, 60, 0]
 var fired_t := 0.0
 
 
@@ -384,6 +384,15 @@ static func synth(sname: String):
 			var t3 := float(i) / float(n)
 			var v3 := (randf() * 2.0 - 1.0) * exp(-t3 * 14.0) * 0.6
 			data.encode_s16(i * 2, int(clampf(v3, -1.0, 1.0) * 30000.0))
+	elif sname == "swish":
+		n = 3200
+		data.resize(n * 2)
+		var lq := 0.0
+		for i in range(n):
+			var t6 := float(i) / float(n)
+			lq = lq * 0.55 + (randf() * 2.0 - 1.0) * 0.45
+			var v6 := lq * sin(PI * t6) * 0.5
+			data.encode_s16(i * 2, int(clampf(v6, -1.0, 1.0) * 30000.0))
 	elif sname == "music":
 		rate = 11025
 		var seg := rate * 2
@@ -625,6 +634,40 @@ func _bot_scope() -> int:
 	return 0
 
 
+func _build_melee(wd: Dictionary) -> void:
+	var nm := str(wd["n"])
+	var steel := _glow(Color(0.75, 0.78, 0.82))
+	var grip := _glow(Color(0.25, 0.18, 0.12))
+	if nm == "PICHOQ":
+		var bl := _box_mesh(Vector3(0.03, 0.008, 0.26), steel)
+		bl.position = Vector3(0, 0, -0.2)
+		parts_root.add_child(bl)
+		var hd := _box_mesh(Vector3(0.035, 0.035, 0.1), grip)
+		hd.position = Vector3(0, 0, -0.02)
+		parts_root.add_child(hd)
+	elif nm == "QILICH":
+		var bl2 := _box_mesh(Vector3(0.05, 0.01, 0.8), steel)
+		bl2.position = Vector3(0, 0, -0.5)
+		parts_root.add_child(bl2)
+		var gd := _box_mesh(Vector3(0.2, 0.02, 0.03), grip)
+		gd.position = Vector3(0, 0, -0.08)
+		parts_root.add_child(gd)
+		var hd2 := _box_mesh(Vector3(0.035, 0.035, 0.14), grip)
+		hd2.position = Vector3(0, 0, 0.0)
+		parts_root.add_child(hd2)
+	elif nm == "BALTA":
+		var sh := _box_mesh(Vector3(0.035, 0.035, 0.7), grip)
+		sh.position = Vector3(0, 0, -0.3)
+		parts_root.add_child(sh)
+		var hd3 := _box_mesh(Vector3(0.015, 0.16, 0.18), steel)
+		hd3.position = Vector3(0, 0.05, -0.58)
+		parts_root.add_child(hd3)
+	elif nm == "KASTET":
+		var kb := _box_mesh(Vector3(0.1, 0.05, 0.05), steel)
+		kb.position = Vector3(0, 0, -0.06)
+		parts_root.add_child(kb)
+
+
 func _build_gun_core() -> void:
 	if parts_root == null:
 		return
@@ -632,6 +675,9 @@ func _build_gun_core() -> void:
 	for c in parts_root.get_children():
 		parts_root.remove_child(c)
 		c.queue_free()
+	if str(WeaponDB.W[wid].get("cat", "")) == "melee":
+		_build_melee(WeaponDB.W[wid])
+		return
 	var mk: String = MODEL_FOR.get(WeaponDB.W[wid]["n"], "")
 	if mk == "":
 		mk = guns_key(WeaponDB.W[wid])
@@ -664,24 +710,108 @@ func aim_point(head: bool) -> Vector3:
 func give(i: int) -> void:
 	var alt := 11 if i != 11 else 12
 	slot = 0
-	slot_wid = [i, alt]
-	slot_mag = [WeaponDB.W[i]["mag"], WeaponDB.W[alt]["mag"]]
-	slot_res = [int(WeaponDB.W[i]["mag"]) * 5, int(WeaponDB.W[alt]["mag"]) * 5]
+	slot_wid = [i, -1, alt, 17]
+	slot_mag = [int(WeaponDB.W[i]["mag"]), 0, int(WeaponDB.W[alt]["mag"]), 1]
+	slot_res = [int(WeaponDB.W[i]["mag"]) * 5, 0, int(WeaponDB.W[alt]["mag"]) * 5, 0]
 	rl = 0.0
 	wid = i
-	mag = slot_mag[0]
+	mag = int(slot_mag[0])
 	if is_bot:
 		scope_lvl = _bot_scope()
+
+
+func give_small(i: int) -> void:
+	slot = 2
+	slot_wid = [-1, -1, i, 17]
+	slot_mag = [0, 0, int(WeaponDB.W[i]["mag"]), 1]
+	slot_res = [0, 0, int(WeaponDB.W[i]["mag"]) * 5, 0]
+	rl = 0.0
+	wid = i
+	mag = int(slot_mag[2])
+	if is_bot:
+		scope_lvl = 0
+
+
+func select_slot(i: int) -> void:
+	if not alive or rl > 0.0 or i < 0 or i >= slot_wid.size() or i == slot:
+		return
+	if int(slot_wid[i]) < 0:
+		return
+	slot_mag[slot] = mag
+	slot = i
+	wid = int(slot_wid[i])
+	mag = int(slot_mag[i])
+	cd = 0.3
 
 
 func swap() -> void:
 	if not alive or rl > 0.0:
 		return
-	slot_mag[slot] = mag
-	slot = 1 - slot
-	wid = slot_wid[slot]
-	mag = slot_mag[slot]
-	cd = 0.3
+	var n := slot_wid.size()
+	for step in range(1, n):
+		var j := (slot + step) % n
+		if int(slot_wid[j]) >= 0:
+			select_slot(j)
+			return
+
+
+func pick_up(w_i: int) -> int:
+	var wd: Dictionary = WeaponDB.W[w_i]
+	var cat := str(wd.get("cat", "rapid"))
+	var target := 0
+	if cat == "small":
+		target = 2
+	elif cat == "melee":
+		target = 3
+	elif int(slot_wid[0]) < 0:
+		target = 0
+	elif int(slot_wid[1]) < 0:
+		target = 1
+	else:
+		target = slot if (slot == 0 or slot == 1) else 0
+	var old := int(slot_wid[target])
+	if old == w_i:
+		slot_res[target] = int(slot_res[target]) + int(wd["mag"]) * 2
+		return target
+	if old >= 0 and not (cat == "melee" and old == 17):
+		var gm = get_parent()
+		if gm != null and gm.has_method("_mod_call"):
+			gm._mod_call("on_drop", [old, global_position])
+	slot_wid[target] = w_i
+	slot_mag[target] = int(wd["mag"])
+	slot_res[target] = 0 if cat == "melee" else int(wd["mag"]) * 3
+	if target == slot:
+		rl = 0.0
+		wid = w_i
+		mag = int(slot_mag[target])
+	elif cat != "melee" and alive and rl <= 0.0:
+		select_slot(target)
+	return target
+
+
+func _melee_attack(w: Dictionary) -> void:
+	cd = float(w["rate"]) * (1.8 if is_bot else 1.0)
+	kick = 0.8
+	_fx_call("on_melee", [self, wid])
+	_play(_snd("swish"), -4.0, 0.1)
+	var gm = get_parent()
+	if gm == null or not ("fighters" in gm):
+		return
+	var fw := Vector3(-sin(yaw), 0.0, -cos(yaw))
+	var rng := float(w.get("range", 1.8))
+	var best = null
+	var bd := 999.0
+	for e in gm.fighters:
+		if e == self or not is_instance_valid(e) or not e.alive or e.team == team:
+			continue
+		var to: Vector3 = e.global_position - global_position
+		to.y = 0.0
+		var dd := to.length()
+		if dd < rng and dd > 0.01 and fw.dot(to / dd) > 0.3 and dd < bd:
+			best = e
+			bd = dd
+	if best != null:
+		best.hurt(int(float(w["dmg"]) * (0.5 if is_bot else 1.0)), self, false)
 
 
 func apply_stance() -> void:
@@ -778,6 +908,8 @@ func reset(pos: Vector3, y: float) -> void:
 
 
 func reload() -> void:
+	if str(WeaponDB.W[wid].get("cat", "")) == "melee":
+		return
 	if rl <= 0.0 and mag < WeaponDB.W[wid]["mag"] and (is_bot or int(slot_res[slot]) > 0):
 		rl = WeaponDB.W[wid]["rl"]
 		_play(_snd(RELOAD_NAME[WeaponDB.W[wid]["s"]], "reload"), -4.0, 0.02)
@@ -813,6 +945,9 @@ func try_fire() -> void:
 	if cd > 0.0 or rl > 0.0:
 		return
 	var w: Dictionary = WeaponDB.W[wid]
+	if str(w.get("cat", "")) == "melee":
+		_melee_attack(w)
+		return
 	if mag <= 0:
 		_play(_snd("dry"), -6.0, 0.02)
 		cd = 0.3
