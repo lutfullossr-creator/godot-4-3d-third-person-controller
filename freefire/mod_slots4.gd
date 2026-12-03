@@ -1,5 +1,8 @@
 extends RefCounted
-# PLAGIN (2-akkaunt): 4 UYALI QUROL — INTERFEYS: HUD paneli, uyaga bosib almashtirish (yoki 1-4), lobbi "QUROLLAR".
+# PLAGIN (2-akkaunt): QUROL PANELI (Free Fire uslubi): tepada USHLAB TURILGAN narsa (1), pastda qolgan 3 katak (2, 3, 4).
+# Katakni bosish (yoki 2/3/4 tugmasi) = shu qurolni qoʻlga olish; avvalgi qurol katakchalarga qaytadi. Lobbi "QUROLLAR".
+# TEZKOR ALMASHTIRISH: oxirgi qurolga bir bosishda qaytish (tugma "slot_quick", tepadagi joriy qurol paneliga bosish, Q tugmasi).
+#   Almashtirish zaryadni bekor qiladi va qoʻlga olish kechikishi 0.12 s (yadro 0.3 s edi).
 # YADRO (akk1, fighter.gd) 4 uyani oʻzi boshqaradi: slot_wid/slot_mag/slot_res uzunligi 4;
 #   0-1 = katta qurollar, 2 = toponcha, 3 = sovuq qurol (cat == "melee"); select_slot(i), pick_up(w), -1 = boʻsh uya.
 # Bu plagin yadroga TEGMAYDI va yadro 2 uyali boʻlsa jim turadi.
@@ -20,6 +23,10 @@ var g
 var wl: Array = []
 var cfg: Dictionary = {"prim2": -1, "pistol": -1, "melee": -1}
 var round_key: String = ""
+var cur_slot: int = -1
+var prev_slot: int = -1
+var ov_hdr: Button = null
+var hdr_rect: Rect2 = Rect2()
 var tiles: Array = []
 var ov: Control = null
 var ov_btns: Array = []
@@ -112,13 +119,77 @@ func _select(i: int) -> void:
 		if g.has_method("_msg"):
 			g._msg("Bu uya boʻsh: yerdan qurol oling", 1.3)
 		return
+	if float(p.rl) > 0.0:
+		p.rl = 0.0  # zaryadni bekor qilib, tezkor almashtirish
 	p.select_slot(i)
+	p.cd = minf(float(p.cd), 0.12)
+
+
+func _others(p) -> Array:
+	# ushlab turilgan uyadan boshqa 3 uya (tartib bilan): ular 2/3/4 kataklarda koʻrinadi
+	var out: Array = []
+	for i in range(4):
+		if i != int(p.slot):
+			out.append(i)
+	return out
+
+
+func _select_tile(pos: int) -> void:
+	var p = _pl()
+	if p == null or not _core4(p):
+		return
+	var o: Array = _others(p)
+	if pos >= 0 and pos < o.size():
+		_select(int(o[pos]))
+
+
+func _quick() -> void:
+	# oxirgi (avvalgi) qurolga qaytish; yoʻq boʻlsa — keyingi bosh boʻlmagan uya
+	var p = _pl()
+	if p == null or not p.alive or not _core4(p) or int(g.state) != LIVE:
+		return
+	var tgt: int = prev_slot
+	if tgt < 0 or tgt == int(p.slot) or int(p.slot_wid[tgt]) < 0:
+		tgt = -1
+		for i in _others(p):
+			if int(p.slot_wid[int(i)]) >= 0:
+				tgt = int(i)
+				break
+	if tgt >= 0:
+		_select(tgt)
+
+
+func buttons() -> Dictionary:
+	return {"slot_quick": {"x": 0.935, "y": 0.535, "r": 38.0}}
+
+
+func draw_icon(n: String, hud: Control, c: Vector2, r: float, col: Color) -> bool:
+	if n != "slot_quick":
+		return false
+	var u: float = r * 0.5
+	var w: float = maxf(3.0, r * 0.09)
+	hud.draw_line(c + Vector2(-u * 0.8, -u * 0.32), c + Vector2(u * 0.55, -u * 0.32), col, w)
+	hud.draw_colored_polygon(PackedVector2Array([c + Vector2(u * 0.9, -u * 0.32), c + Vector2(u * 0.4, -u * 0.72), c + Vector2(u * 0.4, u * 0.08)]), col)
+	hud.draw_line(c + Vector2(u * 0.8, u * 0.38), c + Vector2(-u * 0.55, u * 0.38), col, w)
+	hud.draw_colored_polygon(PackedVector2Array([c + Vector2(-u * 0.9, u * 0.38), c + Vector2(-u * 0.4, u * 0.0), c + Vector2(-u * 0.4, u * 0.78)]), col)
+	return true
+
+
+func on_btn(n: String) -> bool:
+	if n == "slot_quick":
+		_quick()
+		return true
+	return false
 
 
 func on_key(code) -> bool:
+	if int(code) == KEY_Q and _core4(_pl()):
+		_quick()
+		return true
+
 	var c: int = int(code)
-	if c >= KEY_1 and c <= KEY_4 and _core4(_pl()) and not _wpanel():
-		_select(c - KEY_1)
+	if c >= KEY_2 and c <= KEY_4 and _core4(_pl()) and not _wpanel():
+		_select_tile(c - KEY_2)
 		return true
 	return false
 
@@ -126,6 +197,8 @@ func on_key(code) -> bool:
 # ======================= oʻyin hooklari =======================
 func on_match_start(_n) -> void:
 	round_key = ""
+	cur_slot = -1
+	prev_slot = -1
 
 
 func on_lobby() -> void:
@@ -141,7 +214,14 @@ func on_update(_delta) -> void:
 	var key: String = "%d:%d" % [int(g.round_i), int(p.get_instance_id())]
 	if key != round_key:
 		round_key = key
+		cur_slot = int(p.slot)
+		prev_slot = -1
 		_apply_loadout(p)
+	var sl: int = int(p.slot)
+	if sl != cur_slot:
+		if cur_slot >= 0:
+			prev_slot = cur_slot
+		cur_slot = sl
 
 
 func _apply_loadout(p) -> void:
@@ -237,6 +317,7 @@ func draw_hud(hud, vs, k) -> void:
 		frac = clampf(float(p.mag) / float(cur["mag"]), 0.0, 1.0)
 	var cc: Color = CLASS_COL.get(cls, CLASS_COL["ar"])
 	var hr: Rect2 = Rect2(o, Vector2(w, 86.0 * kf))
+	hdr_rect = hr
 	h.draw_polygon(PackedVector2Array([hr.position, hr.position + Vector2(hr.size.x, 0.0), hr.end, hr.position + Vector2(0.0, hr.size.y)]),
 		PackedColorArray([Color(0.08, 0.09, 0.11), Color(cc.r * 0.75, cc.g * 0.75, cc.b * 0.75), Color(cc.r * 0.6, cc.g * 0.6, cc.b * 0.6), Color(0.08, 0.09, 0.11)]))
 	h.draw_rect(hr, Color(cc.r, cc.g, cc.b, 0.9), false, 2.0)
@@ -252,38 +333,36 @@ func draw_hud(hud, vs, k) -> void:
 		_gicon(h, cls, ir, Color(1, 1, 1, 0.95))
 	h.draw_rect(Rect2(o + Vector2(12.0, 76.0) * kf, Vector2(w - 24.0 * kf, 6.0 * kf)), Color(1, 1, 1, 0.2))
 	h.draw_rect(Rect2(o + Vector2(12.0, 76.0) * kf, Vector2((w - 24.0 * kf) * frac, 6.0 * kf)), GOLD if reloading else Color(1, 1, 1, 0.95))
-	# ---- 4 ta uya (yadro slotlari 0..3)
+	# ---- qolgan 3 katak (2, 3, 4): ushlab turilgan uya bu yerda koʻrinmaydi, u tepada
 	var gap: float = 6.0 * kf
-	var tw: float = (w - gap * 3.0) / 4.0
+	var tw: float = (w - gap * 2.0) / 3.0
 	var th: float = 54.0 * kf
 	var y0: float = o.y + 94.0 * kf
+	var oth: Array = _others(p)
 	tiles = []
-	for i in range(4):
-		var rc: Rect2 = Rect2(Vector2(o.x + float(i) * (tw + gap), y0), Vector2(tw, th))
+	for pos in range(oth.size()):
+		var si: int = int(oth[pos])
+		var rc: Rect2 = Rect2(Vector2(o.x + float(pos) * (tw + gap), y0), Vector2(tw, th))
 		tiles.append(rc)
-		var sw: int = int(p.slot_wid[i])
+		var sw: int = int(p.slot_wid[si])
 		var empty: bool = sw < 0
-		var sel: bool = int(p.slot) == i
 		var tm: bool = _cat(sw) == "melee"
 		var tc: Color = CLASS_COL["melee"] if tm else CLASS_COL.get(_cls(sw), CLASS_COL["ar"])
 		var bg: Color = Color(0.09, 0.1, 0.12)
 		if not empty:
 			bg = Color(0.1 + tc.r * 0.28, 0.1 + tc.g * 0.28, 0.1 + tc.b * 0.28)
-		if sel:
-			bg = Color(bg.r + 0.12, bg.g + 0.05, bg.b + 0.05)
 		h.draw_rect(rc, bg)
-		h.draw_rect(rc, RED if sel else Color(1, 1, 1, 0.22), false, 3.0 if sel else 1.5)
-		var icr: Rect2 = Rect2(rc.position + Vector2(5.0, 3.0) * kf, Vector2(tw - 10.0 * kf, th - 22.0 * kf))
-		var ac: float = 0.95 if sel else 0.7
+		h.draw_rect(rc, Color(1, 1, 1, 0.22), false, 1.5)
+		var icr: Rect2 = Rect2(rc.position + Vector2(8.0, 3.0) * kf, Vector2(tw - 16.0 * kf, th - 22.0 * kf))
 		if empty:
 			h.draw_string(font, rc.position + Vector2(0.0, th * 0.62), "+", HORIZONTAL_ALIGNMENT_CENTER, tw, int(30.0 * kf), Color(1, 1, 1, 0.3))
 		elif tm:
-			_melee_icon(h, icr, _wname(sw), Color(1, 1, 1, ac))
+			_melee_icon(h, icr, _wname(sw), Color(1, 1, 1, 0.85))
 			h.draw_string(font, rc.position + Vector2(7.0, th - 6.0 * kf), "∞", HORIZONTAL_ALIGNMENT_LEFT, -1, int(17.0 * kf), Color(1, 1, 1, 0.85))
 		else:
-			_gicon(h, _cls(sw), icr, Color(1, 1, 1, ac))
-			h.draw_string(font, rc.position + Vector2(7.0, th - 6.0 * kf), str(int(p.slot_res[i])), HORIZONTAL_ALIGNMENT_LEFT, -1, int(15.0 * kf), Color(1, 1, 1, 0.85))
-		h.draw_string(font, rc.position + Vector2(tw - 16.0 * kf, 13.0 * kf), str(i + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, int(11.0 * kf), Color(1, 1, 1, 0.45))
+			_gicon(h, _cls(sw), icr, Color(1, 1, 1, 0.85))
+			h.draw_string(font, rc.position + Vector2(7.0, th - 6.0 * kf), str(int(p.slot_res[si])), HORIZONTAL_ALIGNMENT_LEFT, -1, int(15.0 * kf), Color(1, 1, 1, 0.85))
+		h.draw_string(font, rc.position + Vector2(tw - 16.0 * kf, 13.0 * kf), str(pos + 2), HORIZONTAL_ALIGNMENT_LEFT, -1, int(11.0 * kf), Color(1, 1, 1, 0.5))
 	_sync_overlay()
 
 
@@ -299,14 +378,20 @@ func _ensure_overlay() -> void:
 	ov.set_anchors_preset(Control.PRESET_FULL_RECT)
 	g.ui.add_child(ov)
 	ov_btns = []
-	for i in range(4):
+	for i in range(3):
 		var b := Button.new()
 		b.flat = true
 		b.focus_mode = Control.FOCUS_NONE
 		b.mouse_filter = Control.MOUSE_FILTER_STOP
-		b.pressed.connect(_select.bind(i))
+		b.pressed.connect(_select_tile.bind(i))
 		ov.add_child(b)
 		ov_btns.append(b)
+	ov_hdr = Button.new()
+	ov_hdr.flat = true
+	ov_hdr.focus_mode = Control.FOCUS_NONE
+	ov_hdr.mouse_filter = Control.MOUSE_FILTER_STOP
+	ov_hdr.pressed.connect(_quick)  # tepadagi joriy qurol paneliga bosish = oxirgi qurolga qaytish
+	ov.add_child(ov_hdr)
 	var tm := Timer.new()
 	tm.wait_time = 0.25
 	tm.autostart = true
@@ -322,13 +407,18 @@ func _tick() -> void:
 
 
 func _sync_overlay() -> void:
-	if ov == null or not is_instance_valid(ov) or tiles.size() < 4:
+	if ov == null or not is_instance_valid(ov):
 		return
-	for i in range(4):
+	for i in range(ov_btns.size()):
 		var b: Button = ov_btns[i]
-		var rc: Rect2 = tiles[i]
-		b.position = rc.position
-		b.size = rc.size
+		b.visible = i < tiles.size()
+		if i < tiles.size():
+			var rc: Rect2 = tiles[i]
+			b.position = rc.position
+			b.size = rc.size
+	if ov_hdr != null and is_instance_valid(ov_hdr):
+		ov_hdr.position = hdr_rect.position
+		ov_hdr.size = hdr_rect.size
 
 
 # ======================= lobbi: QUROLLAR =======================
@@ -431,11 +521,11 @@ func _build_panel() -> void:
 	panel.add_theme_stylebox_override("panel", _sb(Color(0.05, 0.04, 0.1, 0.97), Color(0.75, 0.6, 0.2, 0.95)))
 	panel.add_to_group("zona_modal")
 	lobby_ref.add_child(panel)
-	var t: Label = _lab("QUROLLAR (4 UYA)", int(28.0 * kk), GOLD)
+	var t: Label = _lab("QUROLLAR", int(28.0 * kk), GOLD)
 	t.position = Vector2(16.0, 8.0) * kk
 	panel.add_child(t)
 	panel.add_child(_btn("YOPISH", int(20.0 * kk), Vector2(524.0, 8.0) * kk, Vector2(130.0, 46.0) * kk, false, _close))
-	var titles: Array = ["2-ASOSIY QUROL (2-uya)", "TOPONCHA (3-uya)", "SOVUQ QUROL (4-uya)"]
+	var titles: Array = ["IKKINCHI ASOSIY QUROL", "TOPONCHA", "SOVUQ QUROL"]
 	row_vals = []
 	for i in range(3):
 		var y: float = (78.0 + float(i) * 84.0) * kk
@@ -450,7 +540,7 @@ func _build_panel() -> void:
 		row_vals.append(lv)
 		panel.add_child(_btn("<", int(26.0 * kk), Vector2(20.0, 66.0 + float(i) * 84.0 + 20.0) * kk, Vector2(110.0, 52.0) * kk, false, _cycle.bind(i, -1)))
 		panel.add_child(_btn(">", int(26.0 * kk), Vector2(530.0, 66.0 + float(i) * 84.0 + 20.0) * kk, Vector2(110.0, 52.0) * kk, false, _cycle.bind(i, 1)))
-	var hint: Label = _lab("1-uya: oʻyin boshidagi tanlovingiz. Qolganlari har raund beriladi.\nJangda uyani bosing (yoki 1-4 tugmalari). BR rejimida qurol yerdan topiladi.", int(15.0 * kk), Color(1, 1, 1, 0.65))
+	var hint: Label = _lab("Birinchi asosiy qurol — oʻyin boshidagi tanlovingiz. Qolganlari har raund beriladi.\nJangda tepada ushlab turilgan qurol, pastda 3 katak (2, 3, 4): bosing yoki 2/3/4 tugmasi. Tezkor: tepadagi panelga yoki ikki strelkali tugmaga bosing (oxirgi qurol). BR rejimida qurol yerdan topiladi.", int(15.0 * kk), Color(1, 1, 1, 0.65))
 	hint.position = Vector2(20.0, 340.0) * kk
 	hint.custom_minimum_size = Vector2(620.0 * kk, 0.0)
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

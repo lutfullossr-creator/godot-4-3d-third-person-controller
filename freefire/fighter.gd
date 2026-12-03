@@ -394,7 +394,7 @@ static func synth(sname: String):
 			var v6 := lq * sin(PI * t6) * 0.5
 			data.encode_s16(i * 2, int(clampf(v6, -1.0, 1.0) * 30000.0))
 	elif sname == "music":
-		rate = 11025
+		rate = 8000
 		var seg := rate * 2
 		var chords := [[110.0, 130.81, 164.81], [87.31, 130.81, 174.61], [130.81, 164.81, 196.0], [98.0, 146.83, 196.0]]
 		n = seg * 4
@@ -406,8 +406,8 @@ static func synth(sname: String):
 			var tm := float(i) / float(rate)
 			var v4 := 0.0
 			for fr in chords[ci]:
-				v4 += sin(TAU * float(fr) * tm) + 0.4 * sin(TAU * float(fr) * 2.0 * tm)
-			v4 *= env * 0.1 * (0.85 + 0.15 * sin(TAU * 0.25 * tm))
+				v4 += sin(TAU * float(fr) * tm)
+			v4 *= env * 0.16
 			data.encode_s16(i * 2, int(clampf(v4, -1.0, 1.0) * 30000.0))
 		s.loop_mode = AudioStreamWAV.LOOP_FORWARD
 		s.loop_begin = 0
