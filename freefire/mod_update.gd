@@ -116,7 +116,7 @@ func on_lobby_build(lobby: Control, k: float) -> void:
 	var vs: Vector2 = g.get_viewport().get_visible_rect().size
 	btn = Button.new()
 	btn.text = "YANGILANISH"
-	btn.position = Vector2(vs.x - 250.0 * k, 14.0 * k)
+	btn.position = Vector2(vs.x - 280.0 * k, 20.0 * k)
 	btn.size = Vector2(236, 52) * k
 	btn.custom_minimum_size = Vector2(236, 52) * k
 	btn.add_theme_font_size_override("font_size", int(20.0 * k))

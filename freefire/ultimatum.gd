@@ -138,6 +138,7 @@ var edit_drag := -1
 
 
 func _ready() -> void:
+	get_tree().quit_on_go_back = false
 	_load_mods()
 	randomize()
 	DisplayServer.screen_set_orientation(DisplayServer.SCREEN_LANDSCAPE)
@@ -1718,7 +1719,7 @@ func _build_lobby() -> void:
 	lobby.visible = false
 	# profil kartasi
 	var pc := Panel.new()
-	pc.position = Vector2(14, 12) * k
+	pc.position = Vector2(46, 14) * k
 	pc.size = Vector2(340, 84) * k
 	pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pc.add_theme_stylebox_override("panel", _sbox(Color(0.05, 0.04, 0.1, 0.82), Color(0.75, 0.6, 0.2, 0.9)))
@@ -1748,7 +1749,7 @@ func _build_lobby() -> void:
 	var names := ["PERSONAJ", "QUROLLAR", "SOZLAMALAR"]
 	var cbs := [_lb_char_toggle, _lb_arsenal_toggle, _open_settings]
 	for i in range(3):
-		lobby.add_child(_mkbtn(names[i], int(24 * k), Vector2(14, 112 + i * 66) * k, Vector2(250, 56) * k, false, cbs[i]))
+		lobby.add_child(_mkbtn(names[i], int(24 * k), Vector2(46, 112 + i * 66) * k, Vector2(250, 56) * k, false, cbs[i]))
 	# personaj almashtirish
 	var cx := vs.x * 0.40
 	lobby.add_child(_mkbtn("<", int(34 * k), Vector2(cx - 200 * k, vs.y - 128 * k), Vector2(64, 64) * k, false, _lb_prev))
@@ -1762,7 +1763,7 @@ func _build_lobby() -> void:
 	lobby.add_child(lb_char)
 	# rejim paneli
 	var mp := Panel.new()
-	mp.position = Vector2(vs.x - 390 * k, vs.y - 322 * k)
+	mp.position = Vector2(vs.x - 420 * k, vs.y - 322 * k)
 	mp.size = Vector2(370, 204) * k
 	mp.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	mp.add_theme_stylebox_override("panel", _sbox(Color(0.05, 0.04, 0.1, 0.82), Color(0.75, 0.6, 0.2, 0.9)))
@@ -1790,10 +1791,10 @@ func _build_lobby() -> void:
 		var db := _mkbtn(dn[i], int(18 * k), Vector2(12 + i * 118, 156) * k, Vector2(110, 38) * k, false, _lb_diff.bind(i))
 		mp.add_child(db)
 		diff_b.append(db)
-	lobby.add_child(_mkbtn("BOSHLASH", int(46 * k), Vector2(vs.x - 390 * k, vs.y - 108 * k), Vector2(370, 96) * k, true, _lb_start))
+	lobby.add_child(_mkbtn("BOSHLASH", int(46 * k), Vector2(vs.x - 420 * k, vs.y - 108 * k), Vector2(370, 96) * k, true, _lb_start))
 	# personaj roʻyxati
 	char_panel = Panel.new()
-	char_panel.position = Vector2(vs.x - 390 * k, 104 * k)
+	char_panel.position = Vector2(vs.x - 420 * k, 104 * k)
 	char_panel.size = Vector2(370, 330) * k
 	char_panel.add_theme_stylebox_override("panel", _sbox(Color(0.05, 0.04, 0.1, 0.92), Color(0.75, 0.6, 0.2, 0.9)))
 	lobby.add_child(char_panel)
