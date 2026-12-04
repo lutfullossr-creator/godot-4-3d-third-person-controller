@@ -295,9 +295,11 @@ func draw_hud(hud, vs, k) -> void:
 	var kf: float = float(k)
 	var font: Font = ThemeDB.fallback_font
 	var w: float = 300.0 * kf
-	var o: Vector2 = Vector2(v.x - w - 14.0 * kf, 92.0 * kf)
+	var o: Vector2 = Vector2(v.x - w - 50.0 * kf, 92.0 * kf)  # chetdan 50 px: Android "orqaga" imo-ishorasi chekkasidan uzoqroq
 	# yadroning eski panelini toʻliq yopamiz (u shu joyda, shu oʻlchamda chiziladi)
-	h.draw_rect(Rect2(o - Vector2(5.0, 5.0) * kf, Vector2(w + 10.0 * kf, 156.0 * kf)), Color(0.03, 0.035, 0.05, 1.0))
+	var cx0: float = minf(o.x, v.x - 314.0 * kf) - 5.0 * kf
+	var cx1: float = v.x - 9.0 * kf
+	h.draw_rect(Rect2(Vector2(cx0, o.y - 5.0 * kf), Vector2(cx1 - cx0, 156.0 * kf)), Color(0.03, 0.035, 0.05, 1.0))
 	# ---- sarlavha: joriy qurol
 	var cw: int = int(p.wid)
 	var cur: Dictionary = wl[clampi(cw, 0, wl.size() - 1)]
@@ -460,7 +462,7 @@ func _btn(text: String, sz: int, pos: Vector2, size: Vector2, gold: bool, cb: Ca
 func on_lobby_build(lobby, k) -> void:
 	kk = float(k)
 	lobby_ref = lobby
-	lobby.add_child(_btn("QUROLLAR", int(24.0 * kk), Vector2(14.0, 442.0) * kk, Vector2(250.0, 56.0) * kk, false, _open))
+	lobby.add_child(_btn("QUROLLAR", int(24.0 * kk), Vector2(46.0, 442.0) * kk, Vector2(250.0, 56.0) * kk, false, _open))
 
 
 func _list(which: int) -> Array:

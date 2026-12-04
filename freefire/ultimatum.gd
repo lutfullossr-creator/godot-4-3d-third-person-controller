@@ -51,7 +51,7 @@ var hitm_head := false
 var feed: Array = []
 var sfx2d: AudioStreamPlayer
 var layout := {}
-const CFG_KEYS := ["sens", "vol", "assist", "autofire", "name", "tag", "quality", "fps", "showfps", "minimap", "diff", "freelook", "scope", "gunfix", "kills", "wins", "games", "fav", "autopick", "music"]
+const CFG_KEYS := ["sens", "vol", "assist", "autofire", "name", "tag", "quality", "fps", "showfps", "minimap", "diff", "freelook", "scope", "gunfix", "kills", "wins", "games", "fav", "autopick", "music", "lobbymusic"]
 const FPS_OPTS := [30, 45, 60, 90, 120]
 const MAP_CRATES := [
 	[Vector3(-6, 0.75, 6), Vector3(3, 1.5, 3)],
@@ -71,7 +71,7 @@ const GUN_ICONS := {
 	"lmg": [[0.00, 0.38, 0.38, 0.46], [0.26, 0.28, 0.80, 0.56], [0.78, 0.34, 0.98, 0.58], [0.40, 0.56, 0.62, 0.90], [0.66, 0.56, 0.74, 0.78]],
 	"pistol": [[0.20, 0.32, 0.80, 0.50], [0.30, 0.50, 0.50, 0.88], [0.52, 0.50, 0.62, 0.64]],
 }
-var cfg := {"sens": 1.0, "vol": 1.0, "assist": 1.0, "autofire": true, "name": "Player", "tag": "", "quality": 1, "fps": 2, "showfps": false, "minimap": true, "diff": 1, "freelook": true, "scope": 0, "gunfix": {}, "kills": 0, "wins": 0, "games": 0, "fav": 0, "autopick": false, "music": true}
+var cfg := {"sens": 1.0, "vol": 1.0, "assist": 1.0, "autofire": true, "name": "Player", "tag": "", "quality": 1, "fps": 2, "showfps": false, "minimap": true, "diff": 1, "freelook": true, "scope": 0, "gunfix": {}, "kills": 0, "wins": 0, "games": 0, "fav": 0, "autopick": false, "music": true, "lobbymusic": false}
 var sun: DirectionalLight3D
 var chars: Array = []
 var sel_char := 0
@@ -1008,7 +1008,7 @@ func _set_cfg(key: String, v) -> void:
 	cfg[key] = v
 	if key == "vol":
 		_apply_volume()
-	if key == "music" and not bool(v) and music_p != null:
+	if key == "lobbymusic" and not bool(v) and music_p != null:
 		music_p.stop()
 	if key == "quality" or key == "fps":
 		gfx_dirty = true
@@ -1127,7 +1127,7 @@ func _build_extra_ui() -> void:
 	_check_row(sv, "FPS koʻrsatish", "showfps")
 	sv.add_child(_section("OVOZ VA BOTLAR"))
 	_slider_row(sv, "Umumiy ovoz", 0.0, 1.0, 0.05, "vol")
-	_check_row(sv, "Lobbi musiqasi", "music")
+	_check_row(sv, "Lobbi musiqasi (tajribaviy)", "lobbymusic")
 	_choice_row(sv, "Bot qiyinligi", "diff", ["Oson", "Oʻrta", "Qiyin"])
 	_mod_call("on_settings_build", [sv])
 	sv.add_child(_mini_btn("SAQLASH VA ORQAGA", _close_settings, 560.0))
@@ -2126,7 +2126,7 @@ func _show_lobby(title: String) -> void:
 	cam.global_position = stage.global_position + Vector3(0.4, 1.3, 3.5)
 	cam.look_at(stage.global_position + Vector3(0.4, 1.0, 0.0))
 	_refresh_showcase()
-	if bool(cfg["music"]) and music_p != null and not music_p.playing:
+	if bool(cfg["lobbymusic"]) and music_p != null and not music_p.playing:
 		if music_p.stream == null:
 			music_p.stream = Fighter.synth("music")
 		if music_p.stream != null:

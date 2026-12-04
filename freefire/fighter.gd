@@ -223,6 +223,8 @@ var leg_r: Node3D
 var anim_t := 0.0
 var sprint_blend := 0.0
 var air_t := 0.0
+var clip_stance := false
+var clip_death := false
 var sprint := false
 var death_tw: Tween
 var slot := 0
@@ -411,7 +413,7 @@ static func synth(sname: String):
 			data.encode_s16(i * 2, int(clampf(v4, -1.0, 1.0) * 30000.0))
 		s.loop_mode = AudioStreamWAV.LOOP_FORWARD
 		s.loop_begin = 0
-		s.loop_end = n
+		s.loop_end = n - 4
 	else:
 		return null
 	s.mix_rate = rate
@@ -929,14 +931,16 @@ func hurt(dmg: int, by, head: bool) -> void:
 		body_col.set_deferred("disabled", true)
 		head_col.set_deferred("disabled", true)
 		rig.visible = false
+		_fx_call("on_die", [self])
 		died.emit(self)
 		_die_anim()
 
 
 func _die_anim() -> void:
-	death_tw = create_tween()
-	death_tw.tween_property(vis, "rotation:x", PI * 0.5, 0.5)
-	await get_tree().create_timer(2.5).timeout
+	if not clip_death:
+		death_tw = create_tween()
+		death_tw.tween_property(vis, "rotation:x", PI * 0.5, 0.5)
+	await get_tree().create_timer(3.0 if clip_death else 2.5).timeout
 	if not alive:
 		visible = false
 
@@ -1065,7 +1069,9 @@ func _physics_process(delta: float) -> void:
 	var want_rot := 0.0
 	var want_y := 0.0
 	var want_sy := 1.0
-	if stance == 2:
+	if clip_stance:
+		pass
+	elif stance == 2:
 		want_rot = -PI * 0.5
 		want_y = 0.2
 	elif stance == 1:

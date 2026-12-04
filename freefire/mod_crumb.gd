@@ -74,8 +74,9 @@ func _w(msg: String) -> void:
 
 
 func _stats() -> String:
-	var vram: int = int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED) / 1048576)
-	return " fps=%d mem=%dMB vram=%dMB" % [int(Engine.get_frames_per_second()), int(OS.get_static_memory_usage() / 1048576), vram]
+	return " fps=%d mem=%dMB vmem=%dMB obj=%d nodes=%d" % [int(Engine.get_frames_per_second()),
+		int(OS.get_static_memory_usage() / 1048576), int(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576),
+		int(Performance.get_monitor(Performance.OBJECT_COUNT)), int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))]
 
 
 func _cfgs() -> String:
@@ -101,16 +102,18 @@ func _tick() -> void:
 	if cs != last_cfg:
 		last_cfg = cs
 		_w("CFG " + cs)
-	if sp:
+	if sp or st == 0:
 		beat += 0.5
 		if beat >= 5.0:
 			beat = 0.0
-			_w("BEAT" + _stats())
+			_w(("BEAT_SETTINGS" if sp else "BEAT_MENU") + _stats())
 
 
 # ---------- hooklar ----------
 func on_lobby() -> void:
 	_w("LOBBY" + _stats())
+	if g != null and ("lobby" in g) and g.lobby != null:
+		_hook(g.lobby)
 
 
 func on_match_start(n) -> void:
@@ -128,11 +131,14 @@ func on_settings_build(vbox) -> void:
 
 func _hook(n: Node) -> void:
 	for c in n.get_children():
-		if c is Slider:
+		if c is Slider and not c.has_meta("crumb"):
+			c.set_meta("crumb", true)
 			(c as Slider).drag_started.connect(_w.bind("SLIDER_DRAG"))
-		elif c is LineEdit:
+		elif c is LineEdit and not c.has_meta("crumb"):
+			c.set_meta("crumb", true)
 			(c as LineEdit).focus_entered.connect(_w.bind("TEXT_FOCUS"))
-		elif c is BaseButton:
+		elif c is BaseButton and not c.has_meta("crumb"):
+			c.set_meta("crumb", true)
 			(c as BaseButton).button_down.connect(_down.bind(c))
 		_hook(c)
 
